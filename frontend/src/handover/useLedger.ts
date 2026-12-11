@@ -1,8 +1,8 @@
 import { onMounted, onUnmounted, shallowRef, ref } from 'vue'
-import { readLedger } from './ledger'
+import { emptyLedger, readLedger } from './ledger'
 
 export function useLedger() {
-  const ledger = shallowRef<ReturnType<typeof readLedger>>({ version: 1, materials: [], handovers: [], events: [], checks: [] })
+  const ledger = shallowRef<ReturnType<typeof readLedger>>(emptyLedger())
   const error = ref('')
   const notice = ref('')
   function refresh() {

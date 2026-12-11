@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { changeRelease, dispatchMaterial, listSourceRecords, materialKinds, receivingDesks, registerMaterial, reviseMaterial, type Desk, type MaterialKind } from '@/handover/ledger'
 import { useLedger } from '@/handover/useLedger'
 
+const route = useRoute()
 const { ledger, notice, error, run } = useLedger()
 const title = ref('')
 const body = ref('')
@@ -14,6 +16,14 @@ const keyword = ref('')
 const records = ref<ReturnType<typeof listSourceRecords>>([])
 const materials = computed(() => ledger.value.materials.filter(r => r.title.includes(keyword.value.trim())))
 const current = computed(() => ledger.value.materials.find(r => r.id === selected.value))
+
+function openMaterialFromQuery() {
+  const wanted = typeof route.query.material === 'string' ? route.query.material : ''
+  if (wanted && ledger.value.materials.some(item => item.id === wanted)) selected.value = wanted
+}
+
+onMounted(openMaterialFromQuery)
+watch(() => route.query.material, openMaterialFromQuery)
 
 function loadRecords() {
   run(() => { records.value = listSourceRecords() }, '已读取现有工作台记录')
@@ -45,7 +55,7 @@ function edit(key: string) {
     <label>筛选材料标题 <input v-model="keyword" type="search" data-testid="material-search" /></label>
     <ul class="handover-list">
       <li v-for="item in materials" :key="item.id">
-        <button class="btn" type="button" @click="edit(item.id)">{{ item.title }}</button>
+        <button class="btn" type="button" :data-testid="`open-material-${item.id}`" @click="edit(item.id)">{{ item.title }}</button>
         <span>{{ item.kind }} · {{ item.revisions.length }} 版</span>
       </li>
       <li v-if="!materials.length">暂无匹配的交接材料</li>
@@ -67,14 +77,19 @@ function edit(key: string) {
     <section v-if="current" aria-label="材料版本">
       <h3>版本与送交</h3>
       <label>接班席 <select v-model="desk"><option v-for="name in receivingDesks" :key="name">{{ name }}</option></select></label>
-      <article v-for="revision in current.revisions" :key="revision.number" class="handover-card">
+      <article v-for="revision in current.revisions" :key="revision.number" class="handover-card" :data-testid="`revision-${revision.number}`">
         <h4>第 {{ revision.number }} 版 · {{ revision.state }}</h4>
-        <p class="handover-body">{{ revision.body }}</p>
+        <p class="handover-body" data-testid="material-revision-body">{{ revision.body }}</p>
         <p v-if="revision.source">来源 {{ revision.source.title }} · {{ revision.source.state }}</p>
-        <button v-if="revision.state === '草稿'" class="btn" @click="run(() => changeRelease(current!.id, revision.number, '已核发'), '版本已核发')">核发材料</button>
+        <button v-if="revision.state === '草稿'" class="btn" type="button" data-testid="release-revision" @click="run(() => changeRelease(current!.id, revision.number, '已核发'), '版本已核发')">核发材料</button>
         <template v-if="revision.state === '已核发'">
-          <button class="btn" @click="run(() => dispatchMaterial(current!.id, revision.number, desk), '已送交接班席')">送交接班席</button>
-          <button class="btn" @click="run(() => changeRelease(current!.id, revision.number, '已撤回'), '已撤回核发')">撤回核发</button>
+          <label class="dispatch-desk-label">接班席
+            <select v-model="desk" data-testid="dispatch-desk">
+              <option v-for="name in receivingDesks" :key="name">{{ name }}</option>
+            </select>
+          </label>
+          <button class="btn" type="button" data-testid="dispatch-handover" @click="run(() => dispatchMaterial(current!.id, revision.number, desk), '已送交接班席')">送交接班席</button>
+          <button class="btn" type="button" data-testid="withdraw-release" @click="run(() => changeRelease(current!.id, revision.number, '已撤回'), '已撤回核发')">撤回核发</button>
         </template>
       </article>
     </section>

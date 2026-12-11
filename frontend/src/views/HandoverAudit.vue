@@ -9,6 +9,8 @@ const events = computed(() => ledger.value.events.filter(r => filter.value === '
 const labels = computed(() => new Map([
   ...ledger.value.checks.map(r => [r.id, r.title] as const),
   ...ledger.value.materials.map(r => [r.id, r.title] as const),
+  ...ledger.value.manifests.map(r => [r.id, `清单文件 · ${r.fileName}`] as const),
+  ...ledger.value.writeOffs.map(r => [r.id, `核销 · ${r.title}`] as const),
   ...ledger.value.handovers.map(r => [r.id, ledger.value.materials.find(m => m.id === r.materialId)?.title ?? '归档材料'] as const),
 ]))
 </script>
@@ -19,7 +21,7 @@ const labels = computed(() => new Map([
     <label>办理席位 <select v-model="filter"><option>全部</option><option v-for="desk in receivingDesks" :key="desk">{{ desk }}</option></select></label>
     <div class="table-scroll">
       <table class="data-table"><thead><tr><th>办理时间</th><th>材料</th><th>办理动作</th><th>接班席</th></tr></thead><tbody>
-        <tr v-for="event in events" :key="event.id"><td>{{ new Date(event.at).toLocaleString() }}</td><td>{{ labels.get(event.target) }}</td><td>{{ event.action }}</td><td>{{ event.desk ?? '—' }}</td></tr>
+        <tr v-for="event in events" :key="event.id"><td>{{ new Date(event.at).toLocaleString() }}</td><td>{{ labels.get(event.target) ?? event.target }}</td><td>{{ event.action }}</td><td>{{ event.desk ?? '—' }}</td></tr>
       </tbody></table>
     </div>
     <p v-if="!events.length">暂无匹配的办理记录</p>
